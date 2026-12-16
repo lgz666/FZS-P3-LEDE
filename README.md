@@ -3,7 +3,7 @@
 设备：FZS 5GCPE P3（MediaTek MT7981 / filogic）。
 固件源：https://github.com/coolsnowwolf/lede 的 `master`，每次运行时重新拉取。
 设备配置：`fzs_5gcpe-p3`。
-预装：LuCI、简体中文语言包、Argon 主题、QModem 5G 模组管理（`luci-app-qmodem-next`）及 QMI/MBIM/NCM 协议支持。
+预装：LuCI、简体中文语言包、Argon 主题、QModem 5G 模组管理（`luci-app-qmodem-next`）及其拨号/驱动依赖。
 
 ## 自动编译
 
@@ -21,6 +21,7 @@
 
 - 管理界面：LuCI 中的 QModem（`luci-app-qmodem-next`）。
 - QModem 会按默认选择构建厂商 QMI WWAN 驱动，并带入 USB 串口、MBIM/NCM/RNDIS/ECM 等通用驱动；Unisoc 等非 QMI 模组走 MBIM/RNDIS/NCM/ECM。
+- 构建前自动应用两处 feed 兼容修补：Argon 的 `wget-any` 改为 LEDE 提供的 `wget-ssl`；QModem 缺失的 `quectel-CM-5G` 依赖映射到 feed 实际提供的 `quectel-CM-5G-M`。
 - 不要同时安装其它会读写 AT 端口的模组管理插件，避免端口争用。
 - 模组插槽、USB 组合和固件版本会影响识别；首次启动后在 QModem 界面确认模组型号和拨号协议。
 

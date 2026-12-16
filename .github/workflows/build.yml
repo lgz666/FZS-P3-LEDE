@@ -60,6 +60,12 @@ jobs:
           cd lede
           echo 'src-git qmodem https://github.com/FUjr/QModem.git;main' >> feeds.conf.default
           ./scripts/feeds update -a
+          # LEDE ships wget-ssl; LuCI 25.12 Argon asks for the wget-any virtual name.
+          sed -i 's/+@wget-any/+wget-ssl/' feeds/luci/themes/luci-theme-argon/Makefile
+          # QModem references quectel-CM-5G, but its feed ships quectel-CM-5G-M.
+          sed -i 's/PACKAGE_qmodem_USING_QWRT_QUECTEL_CM_5G:quectel-CM-5G /PACKAGE_qmodem_USING_QWRT_QUECTEL_CM_5G:quectel-CM-5G-M /' feeds/qmodem/application/qmodem/Makefile
+          grep -q 'wget-ssl' feeds/luci/themes/luci-theme-argon/Makefile
+          grep -q 'quectel-CM-5G-M' feeds/qmodem/application/qmodem/Makefile
           ./scripts/feeds install -a
           make defconfig
           check_config() {
