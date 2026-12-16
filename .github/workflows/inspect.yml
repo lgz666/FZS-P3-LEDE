@@ -11,6 +11,9 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 20
     steps:
+      - name: Checkout build config
+        uses: actions/checkout@v4
+
       - name: Install config prerequisites
         run: |
           sudo apt-get update -qq
