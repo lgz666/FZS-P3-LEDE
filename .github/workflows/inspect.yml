@@ -1,0 +1,41 @@
+name: Inspect LEDE package dependencies
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 20
+    steps:
+      - name: Install config prerequisites
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq libncurses5-dev libncursesw5-dev zlib1g-dev gawk gettext unzip file libssl-dev wget rsync python3
+      - name: Clone LEDE and prepare feeds
+        run: |
+          git clone --depth=1 https://github.com/coolsnowwolf/lede.git lede
+          cp .config lede/.config
+          cd lede
+          echo 'src-git qmodem https://github.com/FUjr/QModem.git;main' >> feeds.conf.default
+          ./scripts/feeds update -a
+          sed -i 's/+@wget-any/+wget-ssl/' feeds/luci/themes/luci-theme-argon/Makefile
+          sed -i 's/PACKAGE_qmodem_USING_QWRT_QUECTEL_CM_5G:quectel-CM-5G /PACKAGE_qmodem_USING_QWRT_QUECTEL_CM_5G:quectel-CM-5G-M /' feeds/qmodem/application/qmodem/Makefile
+          ./scripts/feeds install -a
+          make defconfig
+          python3 - <<'PY'
+          from pathlib import Path
+          text = Path('tmp/.config-package.in').read_text(errors='replace')
+          for name in ['PACKAGE_luci-theme-argon', 'PACKAGE_luci-app-qmodem-next', 'PACKAGE_qmodem', 'PACKAGE_wget-ssl', 'PACKAGE_qmodem-seal', 'PACKAGE_tom_modem']:
+              marker = 'config ' + name + '\n'
+              start = text.find(marker)
+              print('=== ' + name + ' ===')
+              if start < 0:
+                  print('NOT FOUND')
+              else:
+                  nxt = text.find('\nconfig ', start + 7)
+                  print(text[start:nxt if nxt >= 0 else start + 2500][:2500])
+          PY
