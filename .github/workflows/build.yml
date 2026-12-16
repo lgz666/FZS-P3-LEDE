@@ -62,12 +62,21 @@ jobs:
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           make defconfig
-          grep -q '^CONFIG_TARGET_mediatek_filogic_DEVICE_fzs_5gcpe-p3=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci-theme-argon=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci-i18n-base-zh-cn=y$' .config
-          grep -q '^CONFIG_PACKAGE_luci-app-qmodem-next=y$' .config
-          grep -q '^CONFIG_PACKAGE_qmodem=y$' .config
+          check_config() {
+            if grep -q "^$1$" .config; then
+              echo "CONFIG_OK $1"
+            else
+              echo "CONFIG_MISSING $1"
+              grep -E 'fzs_5gcpe|qmodem|CONFIG_TARGET_mediatek|CONFIG_PACKAGE_luci(=|-theme-argon|-i18n-base-zh-cn)' .config || true
+              exit 1
+            fi
+          }
+          check_config 'CONFIG_TARGET_mediatek_filogic_DEVICE_fzs_5gcpe-p3=y'
+          check_config 'CONFIG_PACKAGE_luci=y'
+          check_config 'CONFIG_PACKAGE_luci-theme-argon=y'
+          check_config 'CONFIG_PACKAGE_luci-i18n-base-zh-cn=y'
+          check_config 'CONFIG_PACKAGE_luci-app-qmodem-next=y'
+          check_config 'CONFIG_PACKAGE_qmodem=y'
           grep -E '^CONFIG_TARGET_mediatek(_filogic)?=|fzs_5gcpe-p3|^CONFIG_PACKAGE_(luci(-theme-argon|-i18n-base-zh-cn|-app-qmodem-next)?|qmodem)=y' .config
 
       - name: Download package sources
@@ -106,4 +115,5 @@ jobs:
             lede/.config
             lede/logs/
           if-no-files-found: ignore
+          include-hidden-files: true
           retention-days: 7
