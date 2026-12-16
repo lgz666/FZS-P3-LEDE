@@ -10,12 +10,16 @@
 - Push 到 `main` 自动触发。
 - Actions 页面可手动点 `Run workflow`。
 - 每月 1 日 00:00 UTC 定时触发。
+- 每次编译成功后自动发布 GitHub Release，标签格式 `fzs-p3-r<run>-a<attempt>`。
+- Release 更新日志自动生成：上游 LEDE 提交、上次发布以来的仓库变更、固件大小与 SHA-256、内置插件、刷机说明。
 - 固件 Artifact 保留 30 天；失败日志保留 7 天。
 
 ## 下载固件
 
-打开仓库的 Actions，进入最新成功的 `Build LEDE firmware for FZS 5GCPE P3`，下载 `LEDE-FZS-5GCPE-P3-<run>`。
+优先打开 [Releases](https://github.com/lgz666/FZS-P3-LEDE/releases)，进入最新版本下载固件。
 目标文件：`openwrt-mediatek-filogic-fzs_5gcpe-p3-squashfs-sysupgrade.bin`。
+
+Artifacts 作为 30 天内的备份下载入口：进入最新成功的 `Build LEDE firmware for FZS 5GCPE P3`，下载 `LEDE-FZS-5GCPE-P3-<run>`。
 
 ## 5G 模组管理
 

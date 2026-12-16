@@ -11,7 +11,7 @@ on:
     - cron: '0 0 1 * *'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: lede-fzs-p3-${{ github.ref }}
@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout build configuration
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Free disk space
         run: |
@@ -48,7 +50,10 @@ jobs:
           sudo apt-get clean
 
       - name: Clone upstream LEDE
-        run: git clone --depth=1 https://github.com/coolsnowwolf/lede.git lede
+        run: |
+          git clone --depth=1 https://github.com/coolsnowwolf/lede.git lede
+          git -C lede log -1 --format='%H%n%cI%n%s' > upstream-lede.txt
+          cat upstream-lede.txt
 
       - name: Verify FZS 5GCPE P3 support
         run: |
@@ -114,6 +119,68 @@ jobs:
             lede/bin/targets/mediatek/filogic/profiles.json
           if-no-files-found: error
           retention-days: 30
+
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG="fzs-p3-r${GITHUB_RUN_NUMBER}-a${GITHUB_RUN_ATTEMPT}"
+          TITLE="FZS 5GCPE P3 LEDE 固件 #${GITHUB_RUN_NUMBER}"
+          FW_DIR="lede/bin/targets/mediatek/filogic"
+          FW="$FW_DIR/openwrt-mediatek-filogic-fzs_5gcpe-p3-squashfs-sysupgrade.bin"
+          INITRAMFS="$FW_DIR/openwrt-mediatek-filogic-fzs_5gcpe-p3-initramfs-kernel.bin"
+          MANIFEST="$FW_DIR/openwrt-mediatek-filogic-fzs_5gcpe-p3.manifest"
+          SUMS="$FW_DIR/sha256sums"
+          PROFILES="$FW_DIR/profiles.json"
+          FW_SHA=$(sha256sum "$FW" | awk '{print $1}')
+          FW_SIZE=$(stat -c%s "$FW")
+          UPSTREAM_SHA=$(sed -n '1p' upstream-lede.txt)
+          UPSTREAM_DATE=$(sed -n '2p' upstream-lede.txt)
+          UPSTREAM_SUBJECT=$(sed -n '3p' upstream-lede.txt)
+          PREV_TAG=$(git tag --sort=-creatordate | grep '^fzs-p3-r' | grep -vx "$TAG" | head -n 1 || true)
+          {
+            printf '# %s\n\n' "$TITLE"
+            printf '%s\n\n' '- 固件来源：`coolsnowwolf/lede` `master`，每次构建重新拉取上游源码。'
+            printf -- '- 目标设备：FZS 5GCPE P3（MediaTek MT7981 / filogic），设备配置 `fzs_5gcpe-p3`。'
+            printf -- '- 构建运行：%s/%s/actions/runs/%s（尝试 %s）\n' "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT"
+            printf -- '- 构建触发：`%s`，构建提交 `%s`。\n\n' "$GITHUB_EVENT_NAME" "${GITHUB_SHA::8}"
+            printf '## 更新内容\n\n'
+            if [ -n "$PREV_TAG" ]; then
+              printf -- '- 上次发布：`%s`。\n' "$PREV_TAG"
+              CHANGES=$(git log --format='- %h %s' "$PREV_TAG..HEAD")
+              if [ -n "$CHANGES" ]; then
+                printf -- '- 本仓库变更：\n%s\n' "$CHANGES"
+              else
+                printf -- '- 本仓库构建配置无变更，重新编译最新上游源码。\n'
+              fi
+            else
+              printf -- '- 首次自动发布：面向 FZS 5GCPE P3 的 LEDE 云编译固件。\n'
+              printf -- '- 新增 LuCI 中文界面、Argon 主题与 QModem 5G 模组管理。\n'
+            fi
+            printf -- '- 上游 LEDE 提交：`%s`（%s）%s\n\n' "${UPSTREAM_SHA::12}" "$UPSTREAM_DATE" "$UPSTREAM_SUBJECT"
+            printf '## 固件与功能\n\n'
+            printf -- '- 固件文件：`%s`\n' "$(basename "$FW")"
+            printf -- '- 文件大小：%s 字节\n' "$FW_SIZE"
+            printf -- '- SHA-256：`%s`\n' "$FW_SHA"
+            printf -- '- 预装：LuCI、简体中文语言包（`luci-i18n-base-zh-cn`）、Argon 主题（`luci-theme-argon`）。\n'
+            printf -- '- 5G 模组管理：QModem（`luci-app-qmodem-next`、`qmodem`），使用 generic QMI WWAN 驱动，带 USB 串口、MBIM/NCM/RNDIS/ECM 等依赖。\n'
+            printf -- '- 固定适配：Argon 的 `wget-any` 使用 LEDE 的 `wget-ssl`；QModem 的 `quectel-CM-5G` 依赖映射到 `quectel-CM-5G-M`。\n'
+            printf -- '- 构建配置：仓库根目录 `.config`。\n\n'
+            printf '## 刷机说明\n\n'
+            printf -- '1. 确认设备为 FZS 5GCPE P3（MT7981），不要刷到其它机型。\n'
+            printf -- '2. 备份原厂固件与关键分区，保留串口或恢复手段。\n'
+            printf -- '3. 写入 `%s`（sysupgrade）。\n' "$(basename "$FW")"
+            printf -- '4. 首次启动后在 LuCI 的 QModem 界面确认 5G 模组型号、端口和拨号协议。\n'
+            printf -- '5. 与原厂分区布局或 Bootloader 不兼容时，先恢复原厂固件。\n\n'
+            printf '## 校验\n\n'
+            printf -- '- `sha256sums` 已随 Release 附件上传，可与本页 SHA-256 对照。\n'
+            printf -- '- 详细文件清单见附件 `%s` 和 `profiles.json`。\n' "$(basename "$MANIFEST")"
+          } > release-notes.md
+          cat release-notes.md
+          gh release create "$TAG" "$FW" "$INITRAMFS" "$MANIFEST" "$SUMS" "$PROFILES" \
+            --title "$TITLE" --notes-file release-notes.md --target "$GITHUB_SHA"
+          echo "Release published: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
 
       - name: Upload failure logs
         if: failure()
