@@ -1,0 +1,106 @@
+name: Build LEDE firmware for FZS 5GCPE P3
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+  schedule:
+    - cron: '0 0 1 * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: lede-fzs-p3-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build FZS 5GCPE P3
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout build configuration
+        uses: actions/checkout@v4
+
+      - name: Free disk space
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost "$AGENT_TOOLSDIRECTORY"
+          sudo apt-get clean
+          df -h
+
+      - name: Install build dependencies
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y --no-install-recommends \
+            ack antlr3 asciidoc autoconf automake autopoint binutils bison build-essential \
+            bzip2 ccache clang cmake cpio curl device-tree-compiler flex gawk gcc-multilib g++-multilib gettext \
+            git gperf haveged help2man intltool libc6-dev-i386 libelf-dev libfuse-dev libglib2.0-dev libgmp3-dev \
+            libltdl-dev libmpc-dev libmpfr-dev libncurses5-dev libncursesw5-dev libpython3-dev libreadline-dev \
+            libssl-dev libtool llvm lrzsz mkisofs msmtp nano ninja-build p7zip p7zip-full patch pkgconf python3 \
+            python3-pyelftools python3-setuptools qemu-utils rsync scons squashfs-tools subversion swig texinfo \
+            uglifyjs upx-ucl unzip vim wget xmlto xxd zlib1g-dev
+          sudo apt-get clean
+
+      - name: Clone upstream LEDE
+        run: git clone --depth=1 https://github.com/coolsnowwolf/lede.git lede
+
+      - name: Verify FZS 5GCPE P3 support
+        run: |
+          grep -q 'Device/fzs_5gcpe-p3' lede/target/linux/mediatek/image/filogic.mk
+          test -f lede/target/linux/mediatek/dts/mt7981b-fzs-5gcpe-p3.dts
+          echo 'FZS 5GCPE P3 profile found in upstream LEDE'
+
+      - name: Update feeds and generate config
+        run: |
+          cp .config lede/.config
+          cd lede
+          ./scripts/feeds update -a
+          ./scripts/feeds install -a
+          make defconfig
+          grep -q '^CONFIG_TARGET_mediatek_filogic_DEVICE_fzs_5gcpe-p3=y$' .config
+          grep -q '^CONFIG_PACKAGE_luci=y$' .config
+          grep -q '^CONFIG_PACKAGE_luci-theme-argon=y$' .config
+          grep -q '^CONFIG_PACKAGE_luci-i18n-base-zh-cn=y$' .config
+          grep -E '^CONFIG_TARGET_mediatek(_filogic)?=|fzs_5gcpe-p3|^CONFIG_PACKAGE_luci(-theme-argon|-i18n-base-zh-cn)?=y' .config
+
+      - name: Download package sources
+        run: |
+          cd lede
+          make download -j8 || make download -j1
+          find dl -type f -size -1024c -delete
+
+      - name: Compile firmware
+        run: |
+          cd lede
+          make -j"$(nproc)" V=sc
+
+      - name: Verify firmware artifact
+        run: |
+          ls -lh lede/bin/targets/mediatek/filogic/*fzs*
+          test -n "$(find lede/bin/targets/mediatek/filogic -maxdepth 1 -type f -name '*fzs_5gcpe-p3*sysupgrade.bin' -print -quit)"
+
+      - name: Upload firmware
+        uses: actions/upload-artifact@v4
+        with:
+          name: LEDE-FZS-5GCPE-P3-${{ github.run_number }}
+          path: |
+            lede/bin/targets/mediatek/filogic/*fzs_5gcpe-p3*
+            lede/bin/targets/mediatek/filogic/sha256sums
+            lede/bin/targets/mediatek/filogic/profiles.json
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Upload failure logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LEDE-FZS-P3-failure-${{ github.run_number }}
+          path: |
+            lede/.config
+            lede/logs/
+          if-no-files-found: ignore
+          retention-days: 7
