@@ -58,6 +58,7 @@ jobs:
         run: |
           cp .config lede/.config
           cd lede
+          echo 'src-git qmodem https://github.com/FUjr/QModem.git;main' >> feeds.conf.default
           ./scripts/feeds update -a
           ./scripts/feeds install -a
           make defconfig
@@ -65,7 +66,9 @@ jobs:
           grep -q '^CONFIG_PACKAGE_luci=y$' .config
           grep -q '^CONFIG_PACKAGE_luci-theme-argon=y$' .config
           grep -q '^CONFIG_PACKAGE_luci-i18n-base-zh-cn=y$' .config
-          grep -E '^CONFIG_TARGET_mediatek(_filogic)?=|fzs_5gcpe-p3|^CONFIG_PACKAGE_luci(-theme-argon|-i18n-base-zh-cn)?=y' .config
+          grep -q '^CONFIG_PACKAGE_luci-app-qmodem-next=y$' .config
+          grep -q '^CONFIG_PACKAGE_qmodem=y$' .config
+          grep -E '^CONFIG_TARGET_mediatek(_filogic)?=|fzs_5gcpe-p3|^CONFIG_PACKAGE_(luci(-theme-argon|-i18n-base-zh-cn|-app-qmodem-next)?|qmodem)=y' .config
 
       - name: Download package sources
         run: |

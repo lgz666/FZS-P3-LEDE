@@ -3,7 +3,7 @@
 设备：FZS 5GCPE P3（MediaTek MT7981 / filogic）。
 固件源：https://github.com/coolsnowwolf/lede 的 `master`，每次运行时重新拉取。
 设备配置：`fzs_5gcpe-p3`。
-预装：LuCI、简体中文语言包、Argon 主题。
+预装：LuCI、简体中文语言包、Argon 主题、QModem 5G 模组管理（`luci-app-qmodem-next`）及 QMI/MBIM/NCM 协议支持。
 
 ## 自动编译
 
@@ -17,9 +17,16 @@
 打开仓库的 Actions，进入最新成功的 `Build LEDE firmware for FZS 5GCPE P3`，下载 `LEDE-FZS-5GCPE-P3-<run>`。
 目标文件：`openwrt-mediatek-filogic-fzs_5gcpe-p3-squashfs-sysupgrade.bin`。
 
+## 5G 模组管理
+
+- 管理界面：LuCI 中的 QModem（`luci-app-qmodem-next`）。
+- QModem 会按默认选择构建厂商 QMI WWAN 驱动，并带入 USB 串口、MBIM/NCM/RNDIS/ECM 等通用驱动；Unisoc 等非 QMI 模组走 MBIM/RNDIS/NCM/ECM。
+- 不要同时安装其它会读写 AT 端口的模组管理插件，避免端口争用。
+- 模组插槽、USB 组合和固件版本会影响识别；首次启动后在 QModem 界面确认模组型号和拨号协议。
+
 ## 修改配置
 
-只改仓库根目录的 `.config`，再 push；不要删除 `luci`、`luci-theme-argon`、`luci-i18n-base-zh-cn` 这三行。
+只改仓库根目录的 `.config`，再 push；不要删除 `luci`、`luci-theme-argon`、`luci-i18n-base-zh-cn`、`luci-app-qmodem-next`、`qmodem` 这几行。
 需要新插件时，填入对应的 `CONFIG_PACKAGE_<name>=y`，编译前 `make defconfig` 会自动补齐依赖。
 
 ## 警告
