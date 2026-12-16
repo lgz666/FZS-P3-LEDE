@@ -58,7 +58,6 @@ jobs:
 
       - name: Update feeds and generate config
         run: |
-          cp .config lede/.config
           cd lede
           echo 'src-git qmodem https://github.com/FUjr/QModem.git;main' >> feeds.conf.default
           ./scripts/feeds update -a
@@ -69,6 +68,7 @@ jobs:
           grep -q 'wget-ssl' feeds/luci/themes/luci-theme-argon/Makefile
           grep -q 'quectel-CM-5G-M' feeds/qmodem/application/qmodem/Makefile
           ./scripts/feeds install -a
+          cp ../.config .config
           make defconfig
           check_config() {
             if grep -q "^$1$" .config; then

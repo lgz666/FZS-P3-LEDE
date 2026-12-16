@@ -21,13 +21,13 @@ jobs:
       - name: Clone LEDE and prepare feeds
         run: |
           git clone --depth=1 https://github.com/coolsnowwolf/lede.git lede
-          cp .config lede/.config
           cd lede
           echo 'src-git qmodem https://github.com/FUjr/QModem.git;main' >> feeds.conf.default
           ./scripts/feeds update -a
           sed -i 's/+@wget-any/+wget-ssl/' feeds/luci/themes/luci-theme-argon/Makefile
           sed -i 's/PACKAGE_qmodem_USING_QWRT_QUECTEL_CM_5G:quectel-CM-5G /PACKAGE_qmodem_USING_QWRT_QUECTEL_CM_5G:quectel-CM-5G-M /' feeds/qmodem/application/qmodem/Makefile
           ./scripts/feeds install -a
+          cp ../.config .config
           make defconfig
           python3 - <<'PY'
           from pathlib import Path
