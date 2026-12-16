@@ -1,0 +1,7 @@
+#!/bin/sh
+# Raise LuCI/ubus script concurrency for QModem overview polling.
+if uci -q get uhttpd.main >/dev/null 2>&1; then
+	uci set uhttpd.main.max_requests='10'
+	uci commit uhttpd
+fi
+exit 0

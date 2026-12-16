@@ -61,6 +61,21 @@ jobs:
           test -f lede/target/linux/mediatek/dts/mt7981b-fzs-5gcpe-p3.dts
           echo 'FZS 5GCPE P3 profile found in upstream LEDE'
 
+      - name: Update uhttpd for LuCI crash fixes
+        run: |
+          cd lede
+          # LEDE pins uhttpd 2025-10-03; mobile browsers hit script-slot/TLS crashes fixed upstream.
+          sed -i 's/^PKG_SOURCE_DATE:=.*/PKG_SOURCE_DATE:=2026-11-05/' package/network/services/uhttpd/Makefile
+          sed -i 's/^PKG_SOURCE_VERSION:=.*/PKG_SOURCE_VERSION:=93b05e0b65d91c23c5aa8fdde378df1f174ec71d/' package/network/services/uhttpd/Makefile
+          sed -i 's/^PKG_MIRROR_HASH:=.*/PKG_MIRROR_HASH:=skip/' package/network/services/uhttpd/Makefile
+          sed -i 's/^[[:space:]]*procd_set_param respawn$/\tprocd_set_param respawn 3600 5 0/' package/network/services/uhttpd/files/uhttpd.init
+          grep -q '93b05e0b65d91c23c5aa8fdde378df1f174ec71d' package/network/services/uhttpd/Makefile
+          grep -q 'procd_set_param respawn 3600 5 0' package/network/services/uhttpd/files/uhttpd.init
+          mkdir -p files
+          cp -a ../files/. files/
+          test -x files/etc/uci-defaults/99-qmodem-uhttpd-tuning
+
+
       - name: Update feeds and generate config
         run: |
           cd lede

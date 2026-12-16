@@ -21,6 +21,11 @@
 
 Artifacts 作为 30 天内的备份下载入口：进入最新成功的 `Build LEDE firmware for FZS 5GCPE P3`，下载 `LEDE-FZS-5GCPE-P3-<run>`。
 
+## LuCI 稳定性修复
+
+- 构建时把 `uhttpd` 从 LEDE 固定的 `2025-10-03` 更新到上游 `2026-11-05`（`93b05e0b`），包含移动端浏览器并发脚本请求、连接中断和 TLS 清理的崩溃修复。
+- `uhttpd` 进程 respawn 改为无限重试，并把 `max_requests` 默认提高到 `10`，避免 QModem 概览并发请求触发脚本槽位耗尽。
+
 ## 5G 模组管理
 
 - 管理界面：LuCI 中的 QModem（`luci-app-qmodem-next`）。
